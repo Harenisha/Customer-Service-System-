@@ -1,0 +1,332 @@
+﻿
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// Structure
+struct Customer {
+    int id;
+    char name[50];
+    char complaint[100];
+    int amount;
+    int priority;
+    int category; // 1=Dealer, 2=Product, 3=Software
+    struct Customer* next;
+};
+
+// Main Queue + History
+struct Customer *front = NULL;
+struct Customer *history = NULL;
+
+// Category Lists
+struct Customer *dealerList = NULL;
+struct Customer *productList = NULL;
+struct Customer *softwareList = NULL;
+
+int idCounter = 1;
+
+// Function Prototypes
+struct Customer* createCustomer();
+void enqueue();
+void dequeue();
+void displayQueue();
+void displayHistory();
+void searchCustomer();
+void addToCategory(struct Customer* node);
+void displayCategories();
+
+// Create Customer
+struct Customer* createCustomer() {
+    struct Customer* newNode =
+        (struct Customer*)malloc(sizeof(struct Customer));
+
+    if (newNode == NULL) {
+        printf("Memory allocation failed!\n");
+        exit(1);
+    }
+
+    newNode->id = idCounter++;
+
+    printf("Enter Name: ");
+    scanf(" %[^\n]", newNode->name);
+
+    printf("Enter Complaint: ");
+    scanf(" %[^\n]", newNode->complaint);
+
+    printf("Enter Transaction Amount: ");
+    scanf("%d", &newNode->amount);
+
+    newNode->priority = (newNode->amount > 5000) ? 1 : 0;
+
+    // Input validation
+    do {
+        printf("Select Category:\n1. Dealer\n2. Product\n3. Software\n");
+        scanf("%d", &newNode->category);
+
+        if (newNode->category < 1 || newNode->category > 3)
+            printf("Invalid choice! Try again.\n");
+
+    } while (newNode->category < 1 || newNode->category > 3);
+
+    newNode->next = NULL;
+    return newNode;
+}
+
+// Add to category list (called during ENQUEUE)
+void addToCategory(struct Customer* node) {
+    struct Customer* newNode =
+        (struct Customer*)malloc(sizeof(struct Customer));
+
+    *newNode = *node;
+    newNode->next = NULL;
+
+    struct Customer** head;
+
+    if (node->category == 1)
+        head = &dealerList;
+    else if (node->category == 2)
+        head = &productList;
+    else
+        head = &softwareList;
+
+    if (*head == NULL) {
+        *head = newNode;
+    } else {
+        struct Customer* temp = *head;
+
+        while (temp->next != NULL)
+            temp = temp->next;
+
+        temp->next = newNode;
+    }
+}
+
+// Enqueue
+void enqueue() {
+    struct Customer* newNode = createCustomer();
+
+    // Add to category
+    addToCategory(newNode);
+
+    if (front == NULL) {
+        front = newNode;
+    }
+    else if (newNode->priority == 1) {
+        struct Customer* temp = front;
+        struct Customer* prev = NULL;
+
+        while (temp != NULL && temp->priority == 1) {
+            prev = temp;
+            temp = temp->next;
+        }
+
+        if (prev == NULL) {
+            newNode->next = front;
+            front = newNode;
+        } else {
+            newNode->next = temp;
+            prev->next = newNode;
+        }
+    }
+    else {
+        struct Customer* temp = front;
+
+        while (temp->next != NULL)
+            temp = temp->next;
+
+        temp->next = newNode;
+    }
+
+    printf("Customer Added with ID: %d\n", newNode->id);
+}
+
+// Dequeue
+void dequeue() {
+    if (front == NULL) {
+        printf("Queue is empty!\n");
+        return;
+    }
+
+    struct Customer* temp = front;
+    front = front->next;
+
+    printf("Processing Customer ID: %d (%s)\n",
+           temp->id, temp->name);
+
+    temp->next = history;
+    history = temp;
+}
+
+// Display Queue
+void displayQueue() {
+    struct Customer* temp = front;
+
+    if (temp == NULL) {
+        printf("Queue is empty!\n");
+        return;
+    }
+
+    printf("\n--- Waiting Queue ---\n");
+
+    while (temp != NULL) {
+        printf("ID:%d | Name:%s | Amount:%d | Priority:%s\n",
+               temp->id,
+               temp->name,
+               temp->amount,
+               temp->priority ? "HIGH" : "NORMAL");
+
+        temp = temp->next;
+    }
+}
+
+// Display History
+void displayHistory() {
+    struct Customer* temp = history;
+
+    if (temp == NULL) {
+        printf("No history!\n");
+        return;
+    }
+
+    printf("\n--- History ---\n");
+
+    while (temp != NULL) {
+        printf("ID:%d | Name:%s | Complaint:%s\n",
+               temp->id,
+               temp->name,
+               temp->complaint);
+
+        temp = temp->next;
+    }
+}
+
+// Display Categories
+void displayCategories() {
+    struct Customer* temp;
+
+    printf("\n--- Dealer Issues ---\n");
+    temp = dealerList;
+
+    if (!temp)
+        printf("No Dealer complaints\n");
+
+    while (temp) {
+        printf("Customer ID: %d | Complaint: %s\n",
+               temp->id, temp->complaint);
+        temp = temp->next;
+    }
+
+    printf("\n--- Product Issues ---\n");
+    temp = productList;
+
+    if (!temp)
+        printf("No Product complaints\n");
+
+    while (temp) {
+        printf("Customer ID: %d | Complaint: %s\n",
+               temp->id, temp->complaint);
+        temp = temp->next;
+    }
+
+    printf("\n--- Software Issues ---\n");
+    temp = softwareList;
+
+    if (!temp)
+        printf("No Software complaints\n");
+
+    while (temp) {
+        printf("Customer ID: %d | Complaint: %s\n",
+               temp->id, temp->complaint);
+        temp = temp->next;
+    }
+}
+
+// Search
+void searchCustomer() {
+    int id;
+
+    printf("Enter ID: ");
+    scanf("%d", &id);
+
+    struct Customer* temp;
+
+    temp = front;
+
+    while (temp) {
+        if (temp->id == id) {
+            printf("Found in Queue: %s | %s\n",
+                   temp->name, temp->complaint);
+            return;
+        }
+
+        temp = temp->next;
+    }
+
+    temp = history;
+
+    while (temp) {
+        if (temp->id == id) {
+            printf("Found in History: %s | %s\n",
+                   temp->name, temp->complaint);
+            return;
+        }
+
+        temp = temp->next;
+    }
+
+    printf("Customer not found!\n");
+}
+
+// Main
+int main() {
+    int choice;
+
+    while (1) {
+        printf("\n===== CUSTOMER SYSTEM =====\n");
+        printf("1. Add Customer\n");
+        printf("2. Process Customer\n");
+        printf("3. Show Queue\n");
+        printf("4. Show History\n");
+        printf("5. Search\n");
+        printf("6. Show Categories\n");
+        printf("7. Exit\n");
+
+        printf("Enter your choice: ");
+        scanf("%d", &choice);
+
+        switch (choice) {
+            case 1:
+                enqueue();
+                break;
+
+            case 2:
+                dequeue();
+                break;
+
+            case 3:
+                displayQueue();
+                break;
+
+            case 4:
+                displayHistory();
+                break;
+
+            case 5:
+                searchCustomer();
+                break;
+
+            case 6:
+                displayCategories();
+                break;
+
+            case 7:
+                exit(0);
+
+            default:
+                printf("Invalid choice!\n");
+        }
+    }
+
+    return 0;
+}
+
